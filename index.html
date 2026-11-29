@@ -5909,7 +5909,7 @@ if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catc
    À chaque retour dans l'app (et toutes les 15 min), on regarde si une version plus
    récente est en ligne. Si oui : bandeau « Mettre à jour » → un toucher recharge tout.
    ⚠️ Changer APP_VERSION à chaque nouvelle mise en ligne de index.html. */
-const APP_VERSION = '2026-11-29-1';
+const APP_VERSION = '2026-11-29-2';
 let MAJ_DERNIERE = 0;
 async function verifierMaj(){
   if(Date.now() - MAJ_DERNIERE < 60000) return;
@@ -7316,7 +7316,9 @@ async function ouvrirAbonnement(){
   aboRendre(await aboCharger());
 }
 function aboRendre(d){
-  const ab = estAbonne(), carte = ab && aboCarte(d), resilie = carte && d.carte.annule_fin_periode;
+  const ab = estAbonne(), carte = ab && aboCarte(d);
+  // 29/11 : résilié par carte, même si Whop a déjà coupé l'abonnement (l'accès AURA90 reste jusqu'à la date de fin)
+  const resilie = !!(ab && d && d.carte && d.carte.annule_fin_periode), carteRes = resilie && !carte;
   // 29/11 : renouvellement carte refusé sans résiliation → Whop peut retenter : le client peut arrêter
   const relance = !!(d && d.carte && d.carte.relance && !aboCarte(d));
   const ligne = (k, v) => `<div class="co-cell fixe"><span class="tx"><b class="n">${k}</b></span><span class="co-val">${v}</span></div>`;
@@ -7334,13 +7336,13 @@ function aboRendre(d){
       ${ligne(t("Statut"), vie ? t("PRO, sans date de fin") : resilie ? `<span style="color:#FFB454">${t("Résilié")}</span>` : `<span style="color:var(--co-acc)">${t("PRO actif")}</span>`)}
       ${d && d.formule ? ligne(t("Formule"), d.formule === '3mois' ? t("3 mois") : t("1 mois")) : ''}
       ${vie ? '' : ligne(resilie ? t("Accès jusqu'au") : carte ? t("Prochain renouvellement") : t("Accès jusqu'au"), aboDate(SESSION.fin))}
-      ${ligne(t("Paiement"), carte ? t("Carte bancaire") : t("Mobile Money"))}
+      ${ligne(t("Paiement"), carte || carteRes ? t("Carte bancaire") : t("Mobile Money"))}
       ${vie ? '' : ligne(t("Renouvellement"), carte && !resilie ? t("Automatique") : t("Aucun"))}
     </div>`;
     if(carte && !resilie) html += `<p class="co-f-txt" style="margin-top:14px">${t("Tu peux résilier à tout moment : tu gardes l'accès PRO jusqu'à la fin de la période payée, et rien n'est plus prélevé.")}</p>
       <button class="co-p2 large-bord" onclick="aboResilier()">${t("Résilier mon abonnement")}</button>`;
     else if(resilie) html += `<p class="co-f-txt" style="margin-top:14px">${tr("Résiliation enregistrée le {1}. Aucun autre prélèvement. Tu gardes l'accès PRO jusqu'au {2}.", aboDate(d.carte.resilie_le || (d.resiliation && d.resiliation.le)), aboDate(SESSION.fin))}</p>
-      <button class="co-p1 large" onclick="aboReprendre()">${t("Reprendre mon abonnement")}</button>`;
+      ${carteRes ? '' : `<button class="co-p1 large" onclick="aboReprendre()">${t("Reprendre mon abonnement")}</button>`}`;
     else if(!vie) html += `<p class="co-f-txt" style="margin-top:14px">${t("Paiement unique : rien ne se renouvelle tout seul, il n'y a rien à résilier.")} ${typeof peutProlonger === 'function' && peutProlonger() ? '' : tr("Tu pourras prolonger à partir de {1} jours avant la fin.", typeof PROLONGER_JOURS !== 'undefined' ? PROLONGER_JOURS : 10)}</p>
       ${typeof peutProlonger === 'function' && peutProlonger() ? `<button class="co-p1 large" onclick="coFermerFeuille();allerOffres()">${t("Prolonger")}</button>` : ''}`;
   }
